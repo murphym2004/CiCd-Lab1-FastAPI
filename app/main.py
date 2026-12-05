@@ -2,20 +2,29 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import select
-
+from fastapi import FastAPI
+from pydantic import BaseModel
 from app.schema import UserCreate,UserRead
 from app.database import engine, get_db
 from app.models import Base, UserDB
-
+import os
+import aio_pika
+from dotenv import load_dotenv
 import httpx
 from fastapi import Depends, HTTPException
 from app.product_client import get_product_fetcher
 
+load_dotenv()
+RABBIT_URL = os.environ["RABBIT_URL"]
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title = "Lab 3 - FastAPI SQLalchemy UserAPI")
 
-
+class OrderRequest(BaseModel):
+    order_id: int
+    product: str
+    quantity: int
+    delivery_method: str
 
 @app.get("/health")
 def health():
@@ -75,3 +84,18 @@ def get_remote_product(product_id: int, product_fetcher=Depends(get_product_fetc
     except httpx.RequestError as exc:
         raise HTTPException(503, detail="Product service unavailable") from exc
  
+@app.post("/orders", status_code=202)
+async def submit_order(order: OrderRequest):
+    connection = await aio_pika.connect_robust(RABBIT_URL)
+    async with connection:
+        channel = await connection.channel(publisher_confirms=True)
+        queue = await channel.declare_queue("orders_queue", durable=True)
+
+        message = aio_pika.Message(
+            body=order.model_dump_json().encode(),
+            content_type="application/json",
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+        )
+        await channel.default_exchange.publish(message, routing_key=queue.name)
+
+    return {"status": "queued", "order_id": order.order_id}

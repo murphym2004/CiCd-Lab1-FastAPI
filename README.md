@@ -1,16 +1,27 @@
-# CICD-2 Two FastAPI Microservices
-with HTTPX
+# CICD-2 
 
 ---
 
-##Lab 5 Two FastAPI Microservices
-with HTTPX
+##Lab 7 
 
 
-Two FastAPI Microservices
-with HTTPX
+Producer, queue, and consumer. The FastAPI /orders endpoint is the producer. It publishes each order to RabbitMQ. orders_queue holds orders until a consumer, worker.py, receives them for processing.
 
-This project runs two FastAPI services. The User API uses HTTPX to request product information from the Product Service.
+Why Ready increased. While the worker was stopped, FastAPI could still publish orders. Each accepted order stayed in the queue, so the Ready count increased.
+
+What changed during processing. When the worker received an order, its status changed from Ready to Unacknowledged. After the 12-second delay, the worker acknowledged it and RabbitMQ removed it from the queue.
+
+What HTTP 202 means. A 202 Accepted response tells the client the API queued the order. The worker may still be offline or busy when the client receives that response.
+
+Why the endpoint uses await. While one request waits for RabbitMQ to confirm publication, FastAPI can make progress on other requests.
+
+Prefetch set to 2. I saw [highest Unacknowledged count you observed] with one worker. RabbitMQ could deliver up to two orders before receiving an acknowledgement, but the worker still finished processing each order before starting the next.
+
+Two competing consumers. With both workers running, I saw [Consumers count] consumers and up to [highest Unacknowledged count you observed] unacknowledged orders. With prefetch set to 1, each worker could hold one order at a time.
+
+Stopping a worker mid-order. I interrupted Worker A while it was processing order [ID]. Worker B [received that same ID / did not show that ID during my test]. If a connection closes while a delivery is still unacknowledged, RabbitMQ can requeue it, so another worker may receive the same order.
+
+What the event loop does. When a coroutine pauses at await for a network operation, the event loop runs other work that is ready. It resumes the waiting coroutine when the result is available.
 
 ## Running the services
 

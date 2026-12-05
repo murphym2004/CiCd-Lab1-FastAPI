@@ -18,5 +18,17 @@ services:
     ports:
       - "8001:8001"
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: labuser
+      RABBITMQ_DEFAULT_PASS: labpass
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
 volumes:
   user_data:
+  rabbitmq_data:
