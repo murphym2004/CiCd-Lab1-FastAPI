@@ -2,8 +2,22 @@
 
 ---
 
-##Lab 7 
+##Lab 8
+![alt text](image.png)
 
+![alt text](image-1.png)
+
+![alt text](image-2.png)
+
+![alt text](image-3.png)
+
+![alt text](image-4.png)
+
+Competing consumers and fanout. In Lab 7, two workers shared one queue, so one worker received each delivery. In Lab 8, publishing one event put a copy in lab8.notify and another in lab8.analytics. Both queues showed Ready = 1.
+Stopping Analytics. While Analytics was stopped, its copy could wait in its own queue while Notification continued processing independently. When I restarted Analytics, it printed order 203, and its Ready count returned to 0.
+Topic patterns. order.* matches exactly one word after order. order.# matches zero or more. For example, my audit listener received order.created.online through order.#; that key falls outside the order.* pattern.
+Reusing the listener. The command-line argument selects the queue. RabbitMQ applies the bindings before delivery, so I could use the same event_listener.py for Orders, Payments, and Audit.
+Poison messages. A poison message repeatedly fails processing, for example when a consumer expects JSON and receives malformed data. To retain a rejected message for inspection, the queue needs a configured dead-letter exchange and a route to a dead-letter queue.
 
 Producer, queue, and consumer. The FastAPI /orders endpoint is the producer. It publishes each order to RabbitMQ. orders_queue holds orders until a consumer, worker.py, receives them for processing.
 
